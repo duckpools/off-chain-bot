@@ -3,10 +3,17 @@ import time
 import requests
 
 from consts import REQUEST_DELAY
-from client_consts import headers
+from client_consts import headers, node_url
 from logger import set_logger
 
 logger = set_logger(__name__)
+
+
+def _headers_for(url, headers):
+    """Only the configured node may receive the API key."""
+    if url.startswith(node_url.rstrip("/") + "/"):
+        return headers
+    return {k: v for k, v in (headers or {}).items() if k.lower() != "api_key"}
 
 
 def get_request(url, headers=headers, max_retries=5, delay=REQUEST_DELAY):
@@ -18,8 +25,9 @@ def get_request(url, headers=headers, max_retries=5, delay=REQUEST_DELAY):
     :param max_retries: The maximum number of retries before giving up.
     :return: The response object, or 404 if the final status code is 404.
     """
+    headers = _headers_for(url, headers)
     for attempt in range(max_retries):
-        response = requests.get(url, headers)
+        response = requests.get(url, headers=headers)
         if response.status_code == 200:
             return response
         if response.status_code == 404:
