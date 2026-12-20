@@ -1,0 +1,13 @@
+# Secrets (API_KEY, WALLET_PASS, ...)
+.env
+.env.*
+!.env.example
+
+# Bot logs: main.log and its rotated copies (main.log.1 ... main.log.3).
+# Logs written before the api_key URL fix contain the node API key.
+*.log
+*.log.*
+
+# Python caches
+__pycache__/
+*.py[cod]
