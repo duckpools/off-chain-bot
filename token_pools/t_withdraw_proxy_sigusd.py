@@ -105,7 +105,7 @@ def process_withdraw_proxy_box_v2(pool, box, latest_tx):
     tx_id = sign_tx(transaction_to_sign)
 
     obj = {"txId": tx_id,
-           "finalBorrowed": borrowed}
+           "finalBorrowed": borrowedTokens}  # borrow tokens, not their value with interest
     if tx_id != -1:
         logger.info("Successfully submitted transaction with ID: %s", tx_id)
     else:

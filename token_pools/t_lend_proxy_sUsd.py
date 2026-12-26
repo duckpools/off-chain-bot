@@ -229,7 +229,7 @@ def process_lend_proxy_box_v2(pool, box, latest_tx):
     logger.debug("Signing Transaction: %s", json.dumps(transaction_to_sign))
     tx_id = sign_tx(transaction_to_sign)
     obj = {"txId": tx_id,
-           "finalBorrowed": borrowed}
+           "finalBorrowed": borrowedTokens}  # borrow tokens, not their value with interest
 
     print(transaction_to_sign)
     if tx_id != -1:
