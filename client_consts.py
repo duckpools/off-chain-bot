@@ -9,4 +9,5 @@ headers = {
 }
 node_pass = os.environ["WALLET_PASS"]
 node_address = "9gf5qJKw3wD99NbsjnXD32Wek8LPbVMn2rxWp39ftiPLDkcKJu4"
-AUTOMATIC_PROCESSING_ENABLED = True
+# Automatic repayments and auto-balance (v2 token pools): off unless the operator switches them on.
+AUTOMATIC_PROCESSING_ENABLED = False
