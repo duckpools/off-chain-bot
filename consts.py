@@ -36,6 +36,8 @@ MAX_PARENT_EXECUTION_FEE = 5000000
 MAX_CHILD_EXECUTION_FEE = 2000000
 HTTP_OK = 200
 DOUBLE_SPENDING_ATTEMPT = 1409
+# Interest updaters and the ERG borrow job resend with a higher fee after a "Double spending attempt"; give up after this many resends.
+MAX_DOUBLE_SPEND_RETRIES = 3
 ERROR = -1
 HTTP_NOT_FOUND = 404
 DEFAULT_BUFFER = 100000000

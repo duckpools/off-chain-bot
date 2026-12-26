@@ -1,7 +1,8 @@
 import json
 
 from consts import TX_FEE, MAX_BORROW_TOKENS, SIG_USD_ID, ERG_USD_DEX_NFT, SIG_RSV_ID, ERG_RSV_DEX_NFT, MIN_BOX_VALUE, \
-    DOUBLE_SPENDING_ATTEMPT, DEFAULT_BUFFER, RSN_ID, ERG_RSN_DEX_NFT, rsADA_ID, ERG_rsADA_DEX_NFT
+    DOUBLE_SPENDING_ATTEMPT, DEFAULT_BUFFER, RSN_ID, ERG_RSN_DEX_NFT, rsADA_ID, ERG_rsADA_DEX_NFT, \
+    MAX_DOUBLE_SPEND_RETRIES
 from helpers.job_helpers import job_processor, latest_pool_info
 from helpers.node_calls import tree_to_address, box_id_to_binary, sign_tx, current_height
 from helpers.platform_functions import get_dex_box, get_parent_box, get_head_child, \
@@ -12,7 +13,7 @@ from logger import set_logger
 logger = set_logger(__name__)
 
 
-def process_borrow_proxy_box_v1(pool, box, latest_tx, fee=TX_FEE):
+def process_borrow_proxy_box_v1(pool, box, latest_tx, fee=TX_FEE, retry=0):
     erg_pool_box, borrowed = latest_pool_info(pool, latest_tx)
 
     held_token_in_proxy = box["assets"][0]
@@ -29,14 +30,15 @@ def process_borrow_proxy_box_v1(pool, box, latest_tx, fee=TX_FEE):
 
     if not dex_box:
         logger.debug("No Dex Box Found")
-        return
+        # Nothing was sent for this box: hand latest_tx on, so the next job still builds on this run's last pool tx.
+        return latest_tx
 
     parent_interest_box = get_parent_box(pool["parent"], pool["PARENT_NFT"])
     head_child_interest_box = get_head_child(pool["child"], pool["CHILD_NFT"], pool["parent"], pool["PARENT_NFT"])
 
     if not head_child_interest_box or not parent_interest_box:
         logger.warning("No Interest Box Found")
-        return
+        return latest_tx
 
     child_interest_length = len(json.loads(head_child_interest_box["additionalRegisters"]["R4"]["renderedValue"]))
     parent_interest_length = len(json.loads(parent_interest_box["additionalRegisters"]["R4"]["renderedValue"]))
@@ -118,9 +120,15 @@ def process_borrow_proxy_box_v1(pool, box, latest_tx, fee=TX_FEE):
     if tx_id != -1 and tx_id != DOUBLE_SPENDING_ATTEMPT:
         logger.info("Successfully submitted transaction with ID: %s", tx_id)
     elif tx_id == DOUBLE_SPENDING_ATTEMPT:
+        if retry >= MAX_DOUBLE_SPEND_RETRIES:
+            # No refund: an input (this proxy box or the pool box) is already spent by a pending transaction, often
+            # our own borrow from an earlier block. If the proxy box stays unspent, a later run tries it again.
+            logger.warning("Double spending attempt, giving up on proxy box %s after %d retries", box["boxId"],
+                           retry)
+            return latest_tx
         logger.info("Double spending attempt, trying again with fee: %s", str(fee + 120))
         print("Double spending attempt, trying again with higher fee")
-        process_borrow_proxy_box_v1(pool, box, latest_tx, fee=fee + 120)
+        return process_borrow_proxy_box_v1(pool, box, latest_tx, fee=fee + 120, retry=retry + 1)
     else:
         logger.debug("Failed to submit transaction, attempting to refund")
         transaction_to_sign = \

@@ -31,8 +31,8 @@ def sign_tx(tx):
 
     This function makes a POST request to the "/wallet/transaction/send" endpoint of the node with
     the given transaction. It logs the full text of the response and its status code, and then prints them.
-    If the response text contains "Double spending attempt", it returns a predefined error code for that.
-    If the status code is not 200, it returns a generic error code.
+    If the status code is not 200, it returns the predefined double-spend code when the response text contains
+    "Double spending attempt", and a generic error code otherwise.
     If the status code is 200, it attempts to parse the response text as JSON and return it.
 
     If a requests exception occurs during the POST request, it is logged and a generic error code is returned.
@@ -53,9 +53,10 @@ def sign_tx(tx):
     print(res.text)
     print(res.status_code)
 
-    if "Double spending attempt" in res.text:
-        return DOUBLE_SPENDING_ATTEMPT
-    elif res.status_code != HTTP_OK:
+    if res.status_code != HTTP_OK:
+        # Status first: only a refused send can be a double spend. A 200 means the node sent the transaction.
+        if "Double spending attempt" in res.text:
+            return DOUBLE_SPENDING_ATTEMPT
         return ERROR
 
     try:

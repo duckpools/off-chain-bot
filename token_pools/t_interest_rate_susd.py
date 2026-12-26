@@ -4,7 +4,8 @@ from secrets import randbelow
 
 from client_consts import node_address
 from consts import INTEREST_MULTIPLIER, MIN_BOX_VALUE, INTEREST_FREQUENCY_POLL, MAX_BORROW_TOKENS, TX_FEE, ERROR, \
-    DOUBLE_SPENDING_ATTEMPT, BorrowTokenDenomination, MAX_INTEREST_SIZE, MAX_CHILD_EXECUTION_FEE, MAX_TX_FEE
+    DOUBLE_SPENDING_ATTEMPT, BorrowTokenDenomination, MAX_INTEREST_SIZE, MAX_CHILD_EXECUTION_FEE, MAX_TX_FEE, \
+    MAX_DOUBLE_SPEND_RETRIES
 from helpers.explorer_calls import get_dummy_box
 from helpers.node_calls import box_id_to_binary, sign_tx
 from helpers.platform_functions import get_pool_box, get_pool_box_from_tx, \
@@ -85,9 +86,16 @@ def create_new_child(pool, head_child):
     return
 
 
-def t_update_interest_rate(pool, curr_height, latest_tx, dummy_script, fee=randbelow(1300001 - 1100000) + 1100000):
+def random_interest_fee():
+    # Drawn per call: as a default argument it was drawn once at import, so every update used the same "random" fee.
+    return randbelow(1300001 - 1100000) + 1100000
+
+
+def t_update_interest_rate(pool, curr_height, latest_tx, dummy_script, fee=None, retry=0):
     if pool["version"] == 2:
-        return t_update_interest_rate_v2(pool, curr_height, latest_tx, dummy_script, fee)
+        return t_update_interest_rate_v2(pool, curr_height, latest_tx, dummy_script, fee, retry)
+    if fee is None:
+        fee = random_interest_fee()
     dummy_box = get_dummy_box(dummy_script)
     logger.info("Starting Interest Rate Job")
     box = get_head_child(pool["child"], pool["CHILD_NFT"], pool["parent"], pool["PARENT_NFT"])
@@ -192,8 +200,12 @@ def t_update_interest_rate(pool, curr_height, latest_tx, dummy_script, fee=randb
         if tx_id != ERROR and tx_id != DOUBLE_SPENDING_ATTEMPT:
             logger.info("Successfully submitted interest transaction with ID: %s", tx_id)
         elif tx_id == DOUBLE_SPENDING_ATTEMPT:
+            if retry >= MAX_DOUBLE_SPEND_RETRIES:
+                # Give up for this block; the next one tries again.
+                logger.warning("Double Spend attempt, giving up after %d retries", retry)
+                return
             logger.info("Double Spend attempt, trying with higher fee")
-            t_update_interest_rate(pool, curr_height, latest_tx, dummy_script, fee + 2000)
+            t_update_interest_rate(pool, curr_height, latest_tx, dummy_script, fee + 2000, retry + 1)
         else:
             logger.warning(
                 "Failed to submit transaction: %s Failed txID quoted as: %s",
@@ -201,7 +213,9 @@ def t_update_interest_rate(pool, curr_height, latest_tx, dummy_script, fee=randb
 
 
 
-def t_update_interest_rate_v2(pool, curr_height, latest_tx, dummy_script, fee=randbelow(1300001 - 1100000) + 1100000):
+def t_update_interest_rate_v2(pool, curr_height, latest_tx, dummy_script, fee=None, retry=0):
+    if fee is None:
+        fee = random_interest_fee()
     dummy_box = get_dummy_box(dummy_script)
     logger.info("Starting Interest Rate Job")
     box = get_interest_box(pool["interest"], pool["INTEREST_NFT"])
@@ -305,8 +319,12 @@ def t_update_interest_rate_v2(pool, curr_height, latest_tx, dummy_script, fee=ra
         if tx_id != ERROR and tx_id != DOUBLE_SPENDING_ATTEMPT:
             logger.info("Successfully submitted interest transaction with ID: %s", tx_id)
         elif tx_id == DOUBLE_SPENDING_ATTEMPT:
+            if retry >= MAX_DOUBLE_SPEND_RETRIES:
+                # Give up for this block; the next one tries again.
+                logger.warning("Double Spend attempt, giving up after %d retries", retry)
+                return
             logger.info("Double Spend attempt, trying with higher fee")
-            t_update_interest_rate(pool, curr_height, latest_tx, dummy_script, fee + 2000)
+            t_update_interest_rate(pool, curr_height, latest_tx, dummy_script, fee + 2000, retry + 1)
         else:
             logger.warning(
                 "Failed to submit transaction: %s Failed txID quoted as: %s",
