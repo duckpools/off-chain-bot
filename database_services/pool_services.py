@@ -357,6 +357,7 @@ def sync_pool_interest_data_batched_v1(db: DatabaseManager, pool, pool_boxes, mi
     skipped_height = 0
     skipped_timestamp = 0
     skipped_error = 0
+    not_stored = 0
     total_upserted = 0
 
     logger.info("sync_pool_interest_data_batched_v1 START for pool %s — %d boxes, min_height=%d, batch_size=%d",
@@ -431,6 +432,7 @@ def sync_pool_interest_data_batched_v1(db: DatabaseManager, pool, pool_boxes, mi
                 success_count = db.batch_upsert_pool_data_historical(batch_data)
                 total_upserted += success_count
                 if success_count == 0:
+                    not_stored += len(batch_data)
                     logger.error("  Flushed batch FAILED: 0/%d rows upserted for pool %s (processed so far: %d)",
                                  len(batch_data), pool_nft_short, processed_count)
                 else:
@@ -450,6 +452,7 @@ def sync_pool_interest_data_batched_v1(db: DatabaseManager, pool, pool_boxes, mi
         success_count = db.batch_upsert_pool_data_historical(batch_data)
         total_upserted += success_count
         if success_count == 0:
+            not_stored += len(batch_data)
             logger.error("  Final batch FAILED: 0/%d rows upserted for pool %s", len(batch_data), pool_nft_short)
         else:
             logger.info("  Final batch: %d/%d rows upserted", success_count, len(batch_data))
@@ -459,6 +462,11 @@ def sync_pool_interest_data_batched_v1(db: DatabaseManager, pool, pool_boxes, mi
                 "skipped_timestamp: %d, skipped_error: %d",
                 pool_nft_short, processed_count, total_upserted,
                 skipped_address, skipped_height, skipped_timestamp, skipped_error)
+
+    # Boxes that cannot be calculated stay skipped: reading them again would fail the same way every time
+    if skipped_timestamp or not_stored:
+        raise RuntimeError(f"Pool history is incomplete: {skipped_timestamp} boxes without a timestamp, "
+                           f"{not_stored} not stored")
 
 
 def sync_pool_interest_data_batched_v2(db: DatabaseManager, pool, pool_boxes, min_height=0, batch_size=500,
@@ -471,6 +479,7 @@ def sync_pool_interest_data_batched_v2(db: DatabaseManager, pool, pool_boxes, mi
     skipped_height = 0
     skipped_timestamp = 0
     skipped_error = 0
+    not_stored = 0
     total_upserted = 0
 
     logger.info("sync_pool_interest_data_batched_v2 START for pool %s — %d boxes, min_height=%d, batch_size=%d",
@@ -545,6 +554,7 @@ def sync_pool_interest_data_batched_v2(db: DatabaseManager, pool, pool_boxes, mi
                 success_count = db.batch_upsert_pool_data_historical(batch_data)
                 total_upserted += success_count
                 if success_count == 0:
+                    not_stored += len(batch_data)
                     logger.error("  V2 flushed batch FAILED: 0/%d rows upserted for pool %s (processed so far: %d)",
                                  len(batch_data), pool_nft_short, processed_count)
                 else:
@@ -564,6 +574,7 @@ def sync_pool_interest_data_batched_v2(db: DatabaseManager, pool, pool_boxes, mi
         success_count = db.batch_upsert_pool_data_historical(batch_data)
         total_upserted += success_count
         if success_count == 0:
+            not_stored += len(batch_data)
             logger.error("  V2 final batch FAILED: 0/%d rows upserted for pool %s", len(batch_data), pool_nft_short)
         else:
             logger.info("  V2 final batch: %d/%d rows upserted", success_count, len(batch_data))
@@ -573,6 +584,11 @@ def sync_pool_interest_data_batched_v2(db: DatabaseManager, pool, pool_boxes, mi
                 "skipped_timestamp: %d, skipped_error: %d",
                 pool_nft_short, processed_count, total_upserted,
                 skipped_address, skipped_height, skipped_timestamp, skipped_error)
+
+    # Boxes that cannot be calculated stay skipped: reading them again would fail the same way every time
+    if skipped_timestamp or not_stored:
+        raise RuntimeError(f"Pool history is incomplete: {skipped_timestamp} boxes without a timestamp, "
+                           f"{not_stored} not stored")
 
 
 def sync_pool_interest_data_batched(db: DatabaseManager, pool, pool_boxes, min_height=0, batch_size=500,
