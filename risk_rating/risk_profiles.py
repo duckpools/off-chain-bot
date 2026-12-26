@@ -1,5 +1,8 @@
 import requests
 
+# Same value as consts.HTTP_TIMEOUT (connect, read seconds); a literal so the script still runs on its own.
+HTTP_TIMEOUT = (10, 60)
+
 def get_top_50_lp_holders():
     url = "https://gql.ergoplatform.com/"
     limit = 50
@@ -20,7 +23,7 @@ def get_top_50_lp_holders():
     """
 
     # Fetch the dex box to get the LP token ID
-    response = requests.post(url, json={'query': query_dex_box})
+    response = requests.post(url, json={'query': query_dex_box}, timeout=HTTP_TIMEOUT)
     dex_box_data = response.json()
 
     if 'data' in dex_box_data and dex_box_data['data']['boxes']:
@@ -46,7 +49,7 @@ def get_top_50_lp_holders():
         }}
         """
 
-        response = requests.post(url, json={'query': query_lp_holders})
+        response = requests.post(url, json={'query': query_lp_holders}, timeout=HTTP_TIMEOUT)
         lp_holders_data = response.json()
 
         if 'data' in lp_holders_data and lp_holders_data['data']['boxes']:
