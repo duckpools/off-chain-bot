@@ -14,9 +14,9 @@ def total_borrowed_v1(pool, pool_box):
 
 
 def total_borrowed_v2(pool, pool_box):
-    """V2 implementation of total_borrowed - uses interest box."""
+    """V2 implementation of total_borrowed - uses the interest box of that time if the pool box has one, or the current one."""
     circulatingBorrowTokens = pool["BorrowTokenSupply"] - pool_box["assets"][2]["amount"]
-    interest_box = get_interest_box(pool["interest"], pool["INTEREST_NFT"])
+    interest_box = pool_box.get("interestBox") or get_interest_box(pool["interest"], pool["INTEREST_NFT"])
     borrowTokenValue = extract_number(interest_box["additionalRegisters"]["R5"]["renderedValue"])
     return floor(circulatingBorrowTokens * borrowTokenValue / BORROW_TOKEN_DENOMINATION)
 

@@ -76,6 +76,30 @@ def sync_with_checkpoints(db: DatabaseManager, items: list, sync_func, batch_siz
     return completed, interrupted
 
 
+def get_interest_boxes(pool: dict, min_height: int) -> list:
+    """All interest boxes of a v2 pool above min_height, oldest first."""
+    boxes = get_all_boxes_by_token_id(pool["INTEREST_NFT"], min_height=min_height)
+    return [b for b in boxes if b.get("address") == pool["interest"]]
+
+
+def get_pool_boxes(pool: dict, min_height: int) -> list:
+    """All boxes the pool has had above min_height, oldest first."""
+    pool_boxes = get_all_boxes_by_token_id(pool["POOL_NFT"], min_height=min_height)
+    pool_boxes = [b for b in pool_boxes if b.get("address") == pool["pool"]]
+
+    if pool["version"] == 2 and pool_boxes:
+        # The debt in an old pool box is worked out with the interest box of that time, not with today's
+        first_height = pool_boxes[0]["settlementHeight"]
+        interest_boxes = get_interest_boxes(pool, first_height - 1000)
+        if not interest_boxes or interest_boxes[0]["settlementHeight"] > first_height:
+            interest_boxes = get_interest_boxes(pool, 0)
+        for pool_box in pool_boxes:
+            earlier = [b for b in interest_boxes if b["settlementHeight"] <= pool_box["settlementHeight"]]
+            pool_box["interestBox"] = earlier[-1] if earlier else None
+
+    return pool_boxes
+
+
 def sync_user_lend_data(db: DatabaseManager, pool, min_height=0, sync_block: Optional[int] = None):
     # Can only be called on up-to-date database
     sync_user_lend_positions(db, pool, sync_block=sync_block)
@@ -85,8 +109,7 @@ def sync_user_lend_data(db: DatabaseManager, pool, min_height=0, sync_block: Opt
 
 
 def sync_all_historical_data(db: DatabaseManager, pool, min_height=0, sync_block: Optional[int] = None):
-    pool_boxes = get_all_boxes_by_token_id(pool["POOL_NFT"], min_height=min_height)
-    pool_boxes = [b for b in pool_boxes if b.get("address") == pool["pool"]]
+    pool_boxes = get_pool_boxes(pool, min_height)
     if pool_boxes:
         sync_transactions_batched(db, pool, pool_boxes, sync_block=sync_block, min_height=min_height)
         sync_pool_interest_data(db, pool, pool_boxes, min_height=min_height, sync_block=sync_block)
@@ -168,8 +191,7 @@ def sync_all_optimized(db: DatabaseManager, min_height=0, sync_block: Optional[i
         pool_start = _time.time()
 
         # Get all boxes once
-        pool_boxes = get_all_boxes_by_token_id(pool["POOL_NFT"], min_height=min_height)
-        pool_boxes = [b for b in pool_boxes if b.get("address") == pool["pool"]]
+        pool_boxes = get_pool_boxes(pool, min_height)
 
         pool_failed = False
 
@@ -313,8 +335,7 @@ def _process_single_pool(pool_info):
         logger.debug("[Thread %d/%d] Processing pool %s", pool_index, total_pools, pool_nft_short)
 
         # Get all boxes once
-        pool_boxes = get_all_boxes_by_token_id(pool["POOL_NFT"], min_height=min_height)
-        pool_boxes = [b for b in pool_boxes if b.get("address") == pool["pool"]]
+        pool_boxes = get_pool_boxes(pool, min_height)
 
         pool_failed = False
 
