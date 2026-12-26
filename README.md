@@ -140,6 +140,9 @@ python -m pytest
 database connections (any attempt fails the test) and provides a `fake_requests` fixture that answers HTTP calls with
 canned responses and records them. See the examples in `tests/test_harness.py`.
 
+The contract tests are described in `tests/ergoscript/README.md`. GitHub runs both suites on every pull request and
+after every merge into `v2` (`.github/workflows/tests.yml`).
+
 ## How to Terminate the Off-Chain Bot
 
 If you decide to stop running the off-chain bot indefinitely, follow the steps below to properly terminate it and collect your setup UTXOs. Keep in mind that reactivating the bot will require you to go through the setup process again.
