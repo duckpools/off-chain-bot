@@ -150,17 +150,24 @@ def calculate_quote_price(collateral_box, pool, quote):
         # Get interest box to calculate total owed
         interest_box = get_interest_box(pool["interest"], pool["INTEREST_NFT"])
         if not interest_box:
+            logger.warning("Interest box not found; no repayment decision for box %s", collateral_box.get("boxId"))
             return None, None
 
         # Get primary DEX box
         primary_dex_nft = quote["primarySupportedCollateral"]["DEXNFT"]
         dex_box = get_dex_box(primary_dex_nft)
         if not dex_box:
+            logger.warning("Primary DEX box %s not found; no repayment decision for box %s",
+                           primary_dex_nft, collateral_box.get("boxId"))
             return None, None
 
         # Calculate total owed
         loan_amount = int(collateral_box["assets"][0]["amount"])
         borrow_token_value = extract_number(interest_box["additionalRegisters"]["R5"]["renderedValue"])
+        if not borrow_token_value:  # None (could not be read) or 0
+            logger.warning("Interest index missing or zero (%s); no repayment decision for box %s",
+                           borrow_token_value, collateral_box.get("boxId"))
+            return None, None
         total_owed = loan_amount * borrow_token_value // BORROW_TOKEN_DENOMINATION
 
         # Read DEX values
@@ -182,7 +189,10 @@ def calculate_quote_price(collateral_box, pool, quote):
             for secondary in secondary_collateral_config:
                 sec_dex_box = get_dex_box(secondary["DEXNFT"])
                 if not sec_dex_box:
-                    continue
+                    # Without this price the box value would be too low. No price -> no decision.
+                    logger.warning("Secondary DEX box %s not found; no repayment decision for box %s",
+                                   secondary["DEXNFT"], collateral_box.get("boxId"))
+                    return None, None
 
                 asset_id = sec_dex_box["assets"][2]["tokenId"]
                 input_amount = token_amounts.get(asset_id, 0)
@@ -375,6 +385,10 @@ def process_automatic_repayment(pool, spend_nft_box, collateral_box, quote):
         # Calculate total owed for repayment
         loan_amount = int(collateral_box["assets"][0]["amount"])
         borrow_token_value = extract_number(interest_box["additionalRegisters"]["R5"]["renderedValue"])
+        if not borrow_token_value:  # None (could not be read) or 0
+            logger.warning("Interest index missing or zero (%s); not building repayment for box %s",
+                           borrow_token_value, collateral_box.get("boxId"))
+            return None
         total_owed = loan_amount * borrow_token_value // BORROW_TOKEN_DENOMINATION
 
         # Get user address from spend NFT box R4 for leftover collateral

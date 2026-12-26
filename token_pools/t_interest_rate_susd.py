@@ -205,6 +205,9 @@ def t_update_interest_rate_v2(pool, curr_height, latest_tx, dummy_script, fee=ra
     dummy_box = get_dummy_box(dummy_script)
     logger.info("Starting Interest Rate Job")
     box = get_interest_box(pool["interest"], pool["INTEREST_NFT"])
+    if not box:
+        logger.warning("Interest box not found; no interest update this block")
+        return
     box_curr_height = int(box["additionalRegisters"]["R4"]["renderedValue"])
     if box_curr_height < curr_height:
         if box_curr_height + 40 < curr_height:
@@ -215,13 +218,23 @@ def t_update_interest_rate_v2(pool, curr_height, latest_tx, dummy_script, fee=ra
             fee += 10000
         if latest_tx is None:
             erg_pool_box = get_pool_box(pool["pool"], pool["POOL_NFT"])
+            if not erg_pool_box:
+                logger.warning("Pool box not found; no interest update this block")
+                return
             borrowedTokens = MAX_BORROW_TOKENS - int(erg_pool_box["assets"][2]["amount"])
         else:
             erg_pool_box = get_pool_box_from_tx(latest_tx["txId"])
+            if not erg_pool_box:
+                logger.warning("Pool box of tx %s not found in mempool; no interest update this block",
+                               latest_tx["txId"])
+                return
             borrowedTokens = latest_tx["finalBorrowed"]
 
         print(borrowedTokens)
         interest_param_box = get_interest_param_box(pool["interest_parameter"], pool["INTEREST_PARAMETER_NFT"])
+        if not interest_param_box:
+            logger.warning("Interest parameter box not found; no interest update this block")
+            return
         coefficients = json.loads(interest_param_box["additionalRegisters"]["R4"]["renderedValue"])
         a = coefficients[0]
         b = coefficients[1]
@@ -229,7 +242,12 @@ def t_update_interest_rate_v2(pool, curr_height, latest_tx, dummy_script, fee=ra
         d = coefficients[3]
         e = coefficients[4]
         f = coefficients[5]
-        current_value = floor(extract_number(box["additionalRegisters"]["R5"]["renderedValue"]))
+        current_value = extract_number(box["additionalRegisters"]["R5"]["renderedValue"])
+        if not current_value:
+            # None (could not be read) or 0: there is nothing to update from.
+            logger.warning("Interest index missing or zero (%s); no interest update this block", current_value)
+            return
+        current_value = floor(current_value)
 
         real_value = erg_pool_box["assets"][3]["amount"]
         borrowed = floor(borrowedTokens * current_value / BorrowTokenDenomination)

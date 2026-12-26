@@ -26,6 +26,7 @@ Required pool configuration:
 import json
 
 from consts import SLIPPAGE, DEX_FEE_DENOM, MAX_NETWORK_FEE, TX_FEE, MIN_BOX_VALUE, ERROR, LargeMultiplier
+from logger import set_logger
 from helpers.explorer_calls import get_unspent_boxes_by_address
 from helpers.node_calls import box_id_to_binary, sign_tx, current_height
 from helpers.platform_functions import get_dex_box, get_interest_box, get_logic_box, get_logic_boxes
@@ -33,6 +34,8 @@ from helpers.serializer import encode_long_tuple, encode_coll_int, encode_long, 
 
 # Threshold for triggering rebalance (10% difference)
 BALANCE_THRESHOLD_PERCENT = 0.10
+
+logger = set_logger(__name__)
 
 
 def bad_encode_arr(items):
@@ -294,6 +297,8 @@ def price_collateral_box(collateral_box, pool, quote):
         primary_dex_nft = quote["primarySupportedCollateral"]["DEXNFT"]
         dex_box = get_dex_box(primary_dex_nft)
         if not dex_box:
+            logger.warning("Primary DEX box %s not found; cannot price box %s",
+                           primary_dex_nft, collateral_box.get("boxId"))
             return None
 
         # Read DEX values
@@ -315,7 +320,10 @@ def price_collateral_box(collateral_box, pool, quote):
             for secondary in secondary_collateral_config:
                 sec_dex_box = get_dex_box(secondary["DEXNFT"])
                 if not sec_dex_box:
-                    continue
+                    # Without this price the box value would be too low, so there is no price at all.
+                    logger.warning("Secondary DEX box %s not found; cannot price box %s",
+                                   secondary["DEXNFT"], collateral_box.get("boxId"))
+                    return None
 
                 asset_id = sec_dex_box["assets"][2]["tokenId"]
                 input_amount = token_amounts.get(asset_id, 0)
@@ -518,6 +526,7 @@ def construct_autobalance_transaction(pool, autobalance_box, imbalanced_boxes, g
         primary_dex_nft = quote["primarySupportedCollateral"]["DEXNFT"]
         dex_box = get_dex_box(primary_dex_nft)
         if not dex_box:
+            logger.warning("Primary DEX box %s not found; not building rebalance tx", primary_dex_nft)
             return None
 
         # Get secondary DEX boxes if needed
@@ -525,8 +534,11 @@ def construct_autobalance_transaction(pool, autobalance_box, imbalanced_boxes, g
         secondary_dex_boxes = []
         for secondary in secondary_collateral_config:
             sec_dex_box = get_dex_box(secondary["DEXNFT"])
-            if sec_dex_box:
-                secondary_dex_boxes.append(sec_dex_box)
+            if not sec_dex_box:
+                # Every secondary asset needs its own DEX box, in order (prices, R7/R8, data inputs).
+                logger.warning("Secondary DEX box %s not found; not building rebalance tx", secondary["DEXNFT"])
+                return None
+            secondary_dex_boxes.append(sec_dex_box)
 
         # Parse existing iReport from logic box (both boxes should have same settings)
         iReport = json.loads(logic_box_1["additionalRegisters"]["R4"]["renderedValue"])
@@ -1239,6 +1251,12 @@ def auto_balance_job(pool):
                     break
                 except Exception:
                     continue
+
+            # One unpriced box makes the whole group's comparison meaningless: no rebalance this block.
+            if None in prices.values():
+                logger.warning("Could not price every collateral box of autobalance box %s; skipping",
+                               ab_box.get("boxId"))
+                continue
 
             if len(prices) < 2:
                 continue
