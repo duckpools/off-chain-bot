@@ -31,9 +31,9 @@ Please ensure all the above requirements are met before proceeding with the setu
  **Edit Client Constants**
    - Open `client_consts.py` in your text editor or nano.
    - Update the following parameters:
-     - `node_url`: The URL of your Ergo node (e.g., `http://localhost:9053/`). 
      - `node_address`: Your node's main wallet address (e.g., `9fz...b32`).
    - Parameters that do not require updates:
+     - `node_url`: Read from the `NODE_URL` environment variable (see Step 2). The bot stops with an error if it is not set.
      - `explorer_url`: Defaults to the standard explorer API URL.
      - `api_key`: Pre-configured and should not be changed.
      - `node_pass`: Pre-configured and should not be changed.
@@ -62,6 +62,7 @@ nano .duck_secrets
 ```
 copy and paste the following into `.duck_secrets` file, update the strings inside the quotes.
 ```bash
+export NODE_URL="http://localhost:9053"
 export API_KEY="your_api_key_value"
 export WALLET_PASS="your_wallet_pass_value"
 ```
@@ -126,6 +127,8 @@ To update the Off-Chain Bot, generally you will simply need to:
      ```bash
     git stash apply
     ```
+
+**Note:** `node_url` is no longer set in `client_consts.py`. If you are updating from a version that had it there, set `NODE_URL` to your node's URL before you restart the bot. Delete any `node_url = ...` line of your own that `git stash apply` puts back into `client_consts.py`, because it would override `NODE_URL`.
 
 ## How to Terminate the Off-Chain Bot
 
