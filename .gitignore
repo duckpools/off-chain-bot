@@ -1,0 +1,15 @@
+# Local settings and secrets
+.duck_secrets
+.env
+.env.*
+!.env.example
+
+# Bot logs: main.log and its rotated copies (main.log.1 ... main.log.3)
+*.log
+*.log.*
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
