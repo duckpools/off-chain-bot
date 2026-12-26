@@ -27,7 +27,8 @@ logger = set_logger(__name__)
 
 # The newest pool in current_pools, plus any proposed pool that is not that same pool.
 active_pools = current_pools[-1:]
-active_pools += [pool for pool in proposed_pools if pool["POOL_NFT"] != active_pools[0]["POOL_NFT"]]
+active_nfts = {pool["POOL_NFT"] for pool in active_pools}
+active_pools += [pool for pool in proposed_pools if pool["POOL_NFT"] not in active_nfts]
 
 if __name__ == "__main__":
     logger.info("Beginning Off-Chain Bot")
