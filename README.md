@@ -31,12 +31,27 @@ Please ensure all the above requirements are met before proceeding with the setu
  **Edit Client Constants**
    - Open `client_consts.py` in your text editor or nano.
    - Update the following parameters:
-     - `node_url`: The URL of your Ergo node (e.g., `http://localhost:9053/`). 
      - `node_address`: Your node's main wallet address (e.g., `9fz...b32`).
+   - `node_url` is not set here: it is read from the `NODE_URL` environment variable (see Step 2). There is no
+     default; the bot stops with an error if it is not set.
    - Parameters that do not require updates:
-     - `explorer_url`: Defaults to the standard explorer API URL.
+     - `explorer_url`: Read from the optional `EXPLORER_URL` environment variable; defaults to the public explorer
+       API (`https://api.ergoplatform.com/api/v1`).
      - `api_key`: Pre-configured and should not be changed.
      - `node_pass`: Pre-configured and should not be changed.
+
+ **Environment Variables**
+
+| Variable | Required | Meaning |
+|---|---|---|
+| `NODE_URL` | yes | URL of your Ergo node, e.g. `http://localhost:9053` (a trailing `/` is ignored) |
+| `API_KEY` | yes | API key of your node |
+| `WALLET_PASS` | yes | Password of your node's wallet |
+| `EXPLORER_URL` | no | Explorer API URL; defaults to `https://api.ergoplatform.com/api/v1` |
+
+Both URLs must look like `http://host:port` or `https://host` (an optional path is allowed); the bot stops at
+start-up otherwise.
+
 ### Step 2: Setup & Execute `setup.py`
 
 #### Secure Handling of Environment Variables
@@ -62,8 +77,11 @@ nano .duck_secrets
 ```
 copy and paste the following into `.duck_secrets` file, update the strings inside the quotes.
 ```bash
+export NODE_URL="http://localhost:9053"
 export API_KEY="your_api_key_value"
 export WALLET_PASS="your_wallet_pass_value"
+# Optional, defaults to the public explorer:
+# export EXPLORER_URL="https://api.ergoplatform.com/api/v1"
 ```
 Save and close the file.
 
@@ -126,6 +144,11 @@ To update the Off-Chain Bot, generally you will simply need to:
      ```bash
     git stash apply
     ```
+
+**Note:** `node_url` is no longer set in `client_consts.py`. If you are updating from a version that had it there,
+add `export NODE_URL="..."` (your node's URL) to `~/.duck_secrets` before restarting the bot. If `git stash apply`
+reports a conflict in `client_consts.py`, keep the new `NODE_URL` lines and your `node_address`, then run
+`git add client_consts.py`.
 
 ## How to test
 

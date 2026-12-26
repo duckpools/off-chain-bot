@@ -2,9 +2,9 @@
 
 Loaded by pytest before any test module, so the set-up below happens before any bot module is imported:
 
-1. Dummy configuration: `client_consts` reads API_KEY / WALLET_PASS from the environment at import time, so we
-   set obvious dummy values (overriding any real ones in the shell) and point the node and explorer URLs at
-   unreachable `.invalid` hosts.
+1. Dummy configuration: `client_consts` reads NODE_URL / EXPLORER_URL / API_KEY / WALLET_PASS from the
+   environment at import time, so we set obvious dummy values (overriding any real ones in the shell), with the
+   node and explorer URLs pointing at unreachable `.invalid` hosts.
 2. No log files: `logger.set_logger` would write `main.log` into the current directory; in tests it returns a
    plain logger instead (pytest's `caplog` still sees every message).
 3. No network: TCP connects, DNS lookups and database connections raise `NetworkBlocked`, and any attempt fails
@@ -35,15 +35,11 @@ EXPLORER_URL = "https://explorer.invalid/api/v1"
 DUMMY_API_KEY = "dummy-test-key"
 DUMMY_WALLET_PASS = "dummy-test-pass"
 
+os.environ["NODE_URL"] = NODE_URL
+os.environ["EXPLORER_URL"] = EXPLORER_URL
 os.environ["API_KEY"] = DUMMY_API_KEY
 os.environ["WALLET_PASS"] = DUMMY_WALLET_PASS
 os.environ.pop("DATABASE_URL", None)
-
-import client_consts  # noqa: E402  (must come after the environment is set)
-
-# Other modules copy these with `from client_consts import ...`, so they must be replaced before those imports.
-client_consts.node_url = NODE_URL
-client_consts.explorer_url = EXPLORER_URL
 
 # ---------------------------------------------------------------------------------------------------------------
 # 2. No log files
