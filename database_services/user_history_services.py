@@ -71,6 +71,11 @@ def sync_user_lend_positions_v1(
         if block_height <= min_height:
             continue
 
+        # A block mined while this sync runs is above sync_block, so the next sync reads it again.
+        # Applying it now as well would count it twice.
+        if sync_block is not None and block_height > sync_block:
+            continue
+
         # Track maximum block height for sync_block if not provided
         max_block_height = max(max_block_height, block_height)
 
@@ -135,9 +140,10 @@ def sync_user_lend_positions_v1(
     final_batch_data = []  # List of (address, pool_nft, block_height, timestamp, position_tokens, position_value, sync_block)
 
     # Initialize current positions with database values (or 0 for full_scan)
+    # The database holds user-friendly amounts, the transactions below hold raw token amounts
     for address in all_affected_addresses:
-        initial_position = float(initial_positions.get((address, pool_nft), 0))
-        current_positions[address] = initial_position
+        initial_position = initial_positions.get((address, pool_nft), 0)
+        current_positions[address] = round(initial_position * 10 ** pool["decimals"])
 
     for i, tx_data in enumerate(transactions_data):
         transaction_id = tx_data['transaction_id']
