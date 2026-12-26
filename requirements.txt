@@ -1,0 +1,4 @@
+# Runtime dependencies of the off-chain bot (third-party imports only; everything else is the standard library).
+requests==2.34.2
+# database/ imports psycopg2; the binary wheel needs no compiler or libpq install.
+psycopg2-binary==2.9.13
