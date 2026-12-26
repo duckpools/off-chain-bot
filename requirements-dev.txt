@@ -1,0 +1,3 @@
+# Test dependencies (see "How to test" in README.md).
+-r requirements.txt
+pytest==9.2.0

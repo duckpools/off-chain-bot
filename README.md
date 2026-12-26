@@ -19,8 +19,8 @@ To operate the off-chain bot, you'll need to fulfil the following prerequisites:
 - The bot has minimal computational needs; there are no explicit prerequisites for hardware.
 
 ### Software
-- Python 3.x must be installed on the machine where you plan to run the off-chain bot.
-- Python requests module installed.
+- Python 3.10 or newer must be installed on the machine where you plan to run the off-chain bot.
+- Install the Python dependencies with `pip install -r requirements.txt`.
 
 Please ensure all the above requirements are met before proceeding with the setup steps.
 
@@ -126,6 +126,19 @@ To update the Off-Chain Bot, generally you will simply need to:
      ```bash
     git stash apply
     ```
+
+## How to test
+
+The tests run fully offline: they need no node, wallet, explorer, database or API key.
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+`tests/conftest.py` sets dummy configuration before the bot's modules are imported, blocks network and
+database connections (any attempt fails the test) and provides a `fake_requests` fixture that answers HTTP calls with
+canned responses and records them. See the examples in `tests/test_harness.py`.
 
 ## How to Terminate the Off-Chain Bot
 
