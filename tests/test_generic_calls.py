@@ -32,7 +32,7 @@ def test_retries_errors_then_succeeds(fake_requests):
 
     assert response.json() == {"fullHeight": 1}
     assert len(fake_requests.calls) == 3
-    assert fake_requests.sleeps == [REQUEST_DELAY, REQUEST_DELAY]
+    assert fake_requests.sleeps == [REQUEST_DELAY, 2 * REQUEST_DELAY]  # exponential backoff
 
 
 def test_gives_up_after_max_retries(fake_requests):

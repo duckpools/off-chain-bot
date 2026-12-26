@@ -2,13 +2,14 @@ import json
 
 import requests
 
-from consts import ERROR, DOUBLE_SPENDING_ATTEMPT, HTTP_OK, HTTP_NOT_FOUND, TX_FEE
+from consts import ERROR, DOUBLE_SPENDING_ATTEMPT, HTTP_OK, HTTP_NOT_FOUND, TX_FEE, HTTP_TIMEOUT
 from client_consts import node_url, headers, node_pass, node_address
 from helpers.generic_calls import logger, get_request
 
 
 def unlock_wallet():
-    response = requests.post(f"{node_url}/wallet/unlock", json={"pass": node_pass}, headers=headers)
+    response = requests.post(f"{node_url}/wallet/unlock", json={"pass": node_pass}, headers=headers,
+                             timeout=HTTP_TIMEOUT)
     logger.debug(f"Unlock wallet response status code: {response.status_code}")
     return response.status_code
 
@@ -42,8 +43,23 @@ def sign_tx(tx):
     :return: The parsed JSON response if successful, or an error code if not.
     :raises: Does not raise any exceptions, but logs errors and returns error codes.
     """
+    # Sent once, never retried: after a read timeout (or a dropped connection) the node may already have signed and
+    # sent the transaction, and asking again could make the wallet build and pay for a second one.
     try:
-        res = requests.post(node_url + "/wallet/transaction/send", json=tx, headers=headers)
+        res = requests.post(node_url + "/wallet/transaction/send", json=tx, headers=headers, timeout=HTTP_TIMEOUT)
+    except requests.exceptions.ReadTimeout:
+        logger.error("sign_tx: no answer from the node in time; the transaction may or may not have been sent, "
+                     "not resending")
+        return ERROR
+    except requests.exceptions.ConnectTimeout as e:  # never connected, so nothing was sent
+        logger.error("Request error: %s", e)
+        return ERROR
+    except (requests.exceptions.ConnectionError, requests.exceptions.ChunkedEncodingError) as e:
+        # requests raises the same ConnectionError for "could not connect" and for "connection dropped after the
+        # request went out" (the node may then have sent the tx); they cannot be told apart reliably, so say so.
+        logger.error("sign_tx: connection error (%s); if it dropped after the request was sent, the transaction "
+                     "may or may not have been sent, not resending", e)
+        return ERROR
     except requests.exceptions.RequestException as e:
         logger.error("Request error: %s", e)
         return ERROR
@@ -191,7 +207,8 @@ def generate_dummy_script(node_address):
     }
     try:
         # Making the POST request
-        response = requests.post(f"{node_url}/script/p2sAddress", json=script_payload, headers=headers)
+        response = requests.post(f"{node_url}/script/p2sAddress", json=script_payload, headers=headers,
+                                 timeout=HTTP_TIMEOUT)
 
         # Checking if the request was successful
         if response.status_code == 200:
@@ -264,7 +281,7 @@ def pay_token_to_address(recipient, tokenId, amount):
 
 def clean_node(fee):
     unspent_boxes_url = f"https://api.ergoplatform.com/api/v1/boxes/unspent/byAddress/{node_address}?limit=50"
-    response = requests.get(unspent_boxes_url)
+    response = requests.get(unspent_boxes_url, timeout=HTTP_TIMEOUT)
     if response.status_code != 200:
         raise Exception(f"Failed to get unspent boxes: {response.text}")
 
@@ -276,7 +293,7 @@ def clean_node(fee):
         box_id = box['boxId']
         total_value += int(box["value"])
         box_info_url = f"{node_url}/utxo/withPool/byIdBinary/{box_id}"
-        box_response = requests.get(box_info_url)
+        box_response = requests.get(box_info_url, timeout=HTTP_TIMEOUT)
         if box["assets"]:
             for asset in box["assets"]:
                 token_id = asset["tokenId"]
@@ -321,7 +338,8 @@ def compile_script(script):
     }
     try:
         # Making the POST request
-        response = requests.post(f"{node_url}/script/p2sAddress", json=script_payload, headers=headers)
+        response = requests.post(f"{node_url}/script/p2sAddress", json=script_payload, headers=headers,
+                                 timeout=HTTP_TIMEOUT)
 
         # Checking if the request was successful
         if response.status_code == 200:
@@ -350,7 +368,8 @@ def generate_dummy_script_liquidations(node_address):
     }
     try:
         # Making the POST request
-        response = requests.post(f"{node_url}/script/p2sAddress", json=script_payload, headers=headers)
+        response = requests.post(f"{node_url}/script/p2sAddress", json=script_payload, headers=headers,
+                                 timeout=HTTP_TIMEOUT)
 
         # Checking if the request was successful
         if response.status_code == 200:

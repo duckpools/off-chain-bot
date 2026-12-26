@@ -2,7 +2,7 @@ import json
 import requests
 import time
 
-from consts import MIN_BOX_VALUE, TX_FEE
+from consts import MIN_BOX_VALUE, TX_FEE, HTTP_TIMEOUT
 from client_consts import node_url, headers, node_address
 from helpers.node_calls import sign_tx, box_id_to_binary, generate_dummy_script
 from logger import set_logger
@@ -48,7 +48,8 @@ def split_utxos():
 
 def get_input_boxes():
     time.sleep(10)
-    current_boxes = json.loads(requests.get(f"{node_url}/wallet/boxes/unspent", params={"minConfirmations": -1}, headers=headers).text)
+    current_boxes = json.loads(requests.get(f"{node_url}/wallet/boxes/unspent", params={"minConfirmations": -1},
+                                            headers=headers, timeout=HTTP_TIMEOUT).text)
     boxes = []
     for box in current_boxes:
         if int(box["box"]["value"]) >= 2 * MIN_BOX_VALUE:

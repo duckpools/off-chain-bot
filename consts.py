@@ -17,7 +17,14 @@ m_currency_addr = "FKdveod7u1SXFyDL8JBfut4Qwn5uCSWvT4Ziu2ydhQS6ad11RaLXT7FsUPcN4
 m_logic_addr = "FKdveq41wjvMz6gTSGNeCKVDvaEMZcDuMdwM6rpFt3S1J7JkRDKEckHfGz7aPGpisNgeENAbo"
 
 MAX_RETRIES = 7
-REQUEST_DELAY = 200
+# Seconds before the first HTTP retry; each further retry waits twice as long, never more than REQUEST_DELAY_MAX.
+# (This was 200 and slept as seconds, so one flaky GET could stall the bot for over 15 minutes.)
+REQUEST_DELAY = 2
+REQUEST_DELAY_MAX = 30
+# (connect, read) timeout in seconds for every node / explorer / DEX request, so a server that accepts the
+# connection and then never answers cannot hang the bot. The read part is generous because the node signs
+# transactions inside the /wallet/transaction/send request.
+HTTP_TIMEOUT = (10, 60)
 
 MAX_LP_TOKENS = 9000000001000000
 MAX_BORROW_TOKENS = 9000000000000000
