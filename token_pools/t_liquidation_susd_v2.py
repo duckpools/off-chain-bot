@@ -9,7 +9,7 @@ from helpers.explorer_calls import get_unspent_boxes_by_address, get_dummy_box
 from helpers.node_calls import tree_to_address, box_id_to_binary, get_box_from_id, sign_tx, current_height
 from helpers.platform_functions import get_dex_box, get_dex_box_from_tx, \
     liquidation_allowed_susd, get_interest_box, get_logic_box
-from helpers.serializer import encode_long, encode_long_tuple, encode_coll_int
+from helpers.serializer import encode_long, encode_long_tuple, encode_coll_int, encode_coll_coll_byte
 from token_pools.t_liquidation_v2_multi import create_multi_collateral_liquidation_tx
 from logger import set_logger
 
@@ -17,11 +17,8 @@ logger = set_logger(__name__)
 
 
 def bad_encode_arr(items):
-    """Encode array of byte arrays (works up to size 9)."""
-    resp = "1a0" + format(len(items), 'x')
-    for item in items:
-        resp += "20" + item
-    return resp
+    """Encode array of byte arrays (Coll[Coll[Byte]])."""
+    return encode_coll_coll_byte(items)
 
 
 def calculate_quote_values(box, dex_box, quote, logic_box, collateral_value=None):

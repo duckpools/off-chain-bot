@@ -6,7 +6,7 @@ from helpers.job_helpers import job_processor
 from helpers.node_calls import box_id_to_binary, sign_tx, tree_to_address
 from helpers.platform_functions import get_interest_box, get_dex_box, get_logic_box, get_parent_box, get_head_child, \
     get_children_boxes, get_base_child
-from helpers.serializer import encode_long_tuple, encode_coll_int
+from helpers.serializer import encode_long_tuple, encode_coll_int, encode_coll_coll_byte
 from logger import set_logger
 
 logger = set_logger(__name__)
@@ -21,11 +21,8 @@ def find_quote_by_nft(pool, quote_nft):
 
 
 def bad_encode_arr(items):
-    """Encode array of byte arrays (works up to size 9)."""
-    resp = "1a0" + format(len(items), 'x')
-    for item in items:
-        resp += "20" + item
-    return resp
+    """Encode array of byte arrays (Coll[Coll[Byte]])."""
+    return encode_coll_coll_byte(items)
 
 
 def refund_repay_proxy_box(box):
