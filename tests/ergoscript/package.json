@@ -1,0 +1,16 @@
+{
+  "name": "duckpools-contract-tests",
+  "private": true,
+  "description": "Offline Fleet SDK tests for the v2 ErgoScript templates in contracts/",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@fleet-sdk/common": "0.10.0",
+    "@fleet-sdk/compiler": "0.12.0",
+    "@fleet-sdk/core": "0.12.0",
+    "@fleet-sdk/crypto": "0.11.0",
+    "@fleet-sdk/mock-chain": "0.12.0"
+  }
+}
