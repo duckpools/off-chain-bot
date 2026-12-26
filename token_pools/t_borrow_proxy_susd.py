@@ -6,7 +6,7 @@ from helpers.job_helpers import latest_pool_info, job_processor
 from helpers.node_calls import tree_to_address, box_id_to_binary, sign_tx, current_height
 from helpers.platform_functions import get_dex_box, get_pool_param_box, get_interest_box, get_logic_box, get_parent_box, \
     get_head_child
-from helpers.serializer import encode_long, encode_long_tuple, encode_int_tuple, encode_long_pair, encode_coll_int
+from helpers.serializer import encode_long, encode_long_tuple, encode_int_tuple, encode_long_pair, encode_coll_int, encode_coll_coll_byte
 from logger import set_logger
 
 logger = set_logger(__name__)
@@ -93,11 +93,8 @@ def calculate_aggregate_threshold(box_value, primary_threshold, secondary_values
 
 
 def bad_encode_arr(items):
-    """Encode array of byte arrays (works up to size 9)."""
-    resp = "1a0" + format(len(items), 'x')
-    for item in items:
-        resp += "20" + item
-    return resp
+    """Encode array of byte arrays (Coll[Coll[Byte]])."""
+    return encode_coll_coll_byte(items)
 
 
 def process_borrow_proxy_box_v1(pool, box, latest_tx, fee=TX_FEE):

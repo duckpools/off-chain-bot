@@ -23,7 +23,7 @@ from consts import TX_FEE, MIN_BOX_VALUE, ERROR, SLIPPAGE, DEX_FEE_DENOM, MAX_NE
 from helpers.explorer_calls import get_unspent_boxes_by_address
 from helpers.node_calls import box_id_to_binary, sign_tx, tree_to_address, current_height
 from helpers.platform_functions import get_interest_box, get_dex_box, get_logic_box
-from helpers.serializer import extract_number, encode_long_tuple, encode_coll_int
+from helpers.serializer import extract_number, encode_long_tuple, encode_coll_int, encode_coll_coll_byte
 from logger import set_logger
 
 logger = set_logger(__name__)
@@ -38,11 +38,8 @@ def find_quote_by_nft(pool, quote_nft):
 
 
 def bad_encode_arr(items):
-    """Encode array of byte arrays (works up to size 9)."""
-    resp = "1a0" + format(len(items), 'x')
-    for item in items:
-        resp += "20" + item
-    return resp
+    """Encode array of byte arrays (Coll[Coll[Byte]])."""
+    return encode_coll_coll_byte(items)
 
 
 def get_spend_nft_boxes(pool):

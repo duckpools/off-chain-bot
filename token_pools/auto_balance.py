@@ -29,18 +29,15 @@ from consts import SLIPPAGE, DEX_FEE_DENOM, MAX_NETWORK_FEE, TX_FEE, MIN_BOX_VAL
 from helpers.explorer_calls import get_unspent_boxes_by_address
 from helpers.node_calls import box_id_to_binary, sign_tx, current_height
 from helpers.platform_functions import get_dex_box, get_interest_box, get_logic_box, get_logic_boxes
-from helpers.serializer import encode_long_tuple, encode_coll_int, encode_long, parse_coll_bytes
+from helpers.serializer import encode_long_tuple, encode_coll_int, encode_long, parse_coll_bytes, encode_coll_coll_byte
 
 # Threshold for triggering rebalance (10% difference)
 BALANCE_THRESHOLD_PERCENT = 0.10
 
 
 def bad_encode_arr(items):
-    """Encode array of byte arrays (Coll[Coll[Byte]]) for register values."""
-    resp = "1a0" + format(len(items), 'x')
-    for item in items:
-        resp += "20" + item
-    return resp
+    """Encode array of byte arrays (Coll[Coll[Byte]])."""
+    return encode_coll_coll_byte(items)
 
 
 def merge_token_arrays(existing_tokens, tokens_to_add):

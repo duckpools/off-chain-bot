@@ -8,7 +8,7 @@ from helpers.explorer_calls import get_unspent_boxes_by_address
 from helpers.node_calls import mint_token, box_id_to_binary, sign_tx, clean_node, address_to_tree, pay_token_to_address, \
     current_height
 from helpers.platform_functions import update_pools_in_file
-from helpers.serializer import hex_to_base58, bytesLike, blake2b256, encode_long_tuple, encode_long, encode_bigint
+from helpers.serializer import hex_to_base58, bytesLike, blake2b256, encode_long_tuple, encode_long, encode_bigint, encode_coll_coll_byte
 from logger import set_logger
 from bootstrapping.format_frontend_output import format_frontend_output
 import time
@@ -366,11 +366,8 @@ def bootstrap_interest_box(interest_address, interest_nft):
     sign_tx(transaction_to_sign)
 
 def bad_encode_arr(items):
-    #works up to size 4
-    resp = "1a0" + str(len(items))
-    for item in items:
-        resp += "20" + item
-    return resp
+    """Encode array of byte arrays (Coll[Coll[Byte]])."""
+    return encode_coll_coll_byte(items)
 
 def bootstrap_logic_box(address, nft, creation):
     logic_nft_utxo = get_unspent_boxes_by_address(m_logic_addr)[0]

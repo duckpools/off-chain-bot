@@ -1,3 +1,6 @@
 # Test dependencies (see "How to test" in README.md).
 -r requirements.txt
 pytest==9.2.0
+# sigma-rust bindings, used by tests/test_serializer.py to cross-check the register encoders. If there is no build
+# for your platform, leave this line out: those tests are then skipped.
+ergo-lib-python==0.28.0
