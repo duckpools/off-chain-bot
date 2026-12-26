@@ -187,7 +187,8 @@ def get_block_timestamp(height):
 
 def generate_dummy_script(node_address):
     script_payload = {
-        "source": f"PK(\"{node_address}\") && HEIGHT >= -1"
+        "source": f"PK(\"{node_address}\") && HEIGHT >= -1",
+        "treeVersion": 0  # needed from node 6.0 on
     }
     try:
         # Making the POST request
@@ -317,7 +318,8 @@ def clean_node(fee):
 
 def compile_script(script):
     script_payload = {
-        "source": script
+        "source": script,
+        "treeVersion": 0  # needed from node 6.0 on
     }
     try:
         # Making the POST request
@@ -346,7 +348,8 @@ def address_to_tree(addr):
 
 def generate_dummy_script_liquidations(node_address):
     script_payload = {
-        "source": f"PK(\"{node_address}\") && HEIGHT >= -1055"
+        "source": f"PK(\"{node_address}\") && HEIGHT >= -1055",
+        "treeVersion": 0  # needed from node 6.0 on
     }
     try:
         # Making the POST request
