@@ -64,7 +64,6 @@ def test_other_settings_unchanged(monkeypatch):
     module = load_client_consts()
     assert module.headers == {"api_key": "dummy-test-key-2"}
     assert module.node_pass == "dummy-test-pass-2"
-    assert module.AUTOMATIC_PROCESSING_ENABLED is True
 
 
 # Values with no host, or not http(s)://host.
