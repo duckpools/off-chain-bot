@@ -3,7 +3,7 @@ import json
 from consts import TX_FEE, MIN_BOX_VALUE, NULL_TX_OBJ
 from helpers.explorer_calls import get_box_from_id_explorer
 from helpers.job_helpers import job_processor
-from helpers.node_calls import tree_to_address, box_id_to_binary, sign_tx, current_height
+from helpers.node_calls import tree_to_address, box_id_to_binary, sign_tx, BoxNotFound, current_height
 from helpers.platform_functions import get_parent_box, get_head_child, get_children_boxes, get_base_child, \
     get_interest_box
 from logger import set_logger
@@ -69,11 +69,12 @@ def process_repay_proxy_box(pool, box, empty):
         logger.debug("No Interest Box Found")
         return
 
-    collateral_box_binary = None
     try:
         collateral_box_binary = box_id_to_binary(collateral_box)
-    except Exception:
+    except BoxNotFound:
+        # The loan is already closed.
         refund_repay_proxy_box(box)
+        return
 
     transaction_to_sign = \
         {

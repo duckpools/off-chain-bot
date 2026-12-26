@@ -1,6 +1,5 @@
 import json
 import secrets
-import requests
 
 from consts import HTTP_NOT_FOUND, MIN_BOX_VALUE
 from client_consts import explorer_url
@@ -32,22 +31,17 @@ def get_box_from_id_explorer(box_id):
     The function sends a GET request to retrieve the UTXO box by its ID.
 
     :param box_id: The ID of the UTXO box to retrieve.
-    :return: The UTXO box if found, None if not found, or an error code if an error occurred.
+    :return: The UTXO box if found, None if the explorer does not know it.
+    :raises Exception: If the explorer gives no usable answer. The callers refund the order on None, so "no answer" must
+        not look like "not found".
     """
-    try:
-        response = get_request(f"{explorer_url}/boxes/{box_id}")
+    response = get_request(f"{explorer_url}/boxes/{box_id}")
 
-        if response == HTTP_NOT_FOUND:
-            logger.warning(f"Box not found with ID: {box_id}")
-            return None
+    if response == HTTP_NOT_FOUND:
+        logger.warning(f"Box not found with ID: {box_id}")
+        return None
 
-        return json.loads(response.text)
-    except requests.exceptions.RequestException as e:
-        logger.error(f"Error while getting box by ID from explorer: {e}")
-        return None
-    except json.JSONDecodeError as e:
-        logger.error(f"Error while decoding response from explorer: {e}")
-        return None
+    return json.loads(response.text)
 
 
 # To do get randomised box

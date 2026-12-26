@@ -29,6 +29,8 @@ if __name__ == "__main__":
     curr_height = -1
     unlock_wallet()
     dummy_script = generate_dummy_script(node_address)
+    if dummy_script is None:
+        raise SystemExit("The node gave no address for the dummy script. Check the node and start the bot again.")
 
     while not sleep(SLEEP_TIME):
         try:
