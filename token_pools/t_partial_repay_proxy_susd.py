@@ -1,6 +1,6 @@
 import json
 
-from consts import MIN_BOX_VALUE, TX_FEE, NULL_TX_OBJ, ERROR
+from consts import MIN_BOX_VALUE, TX_FEE, NULL_TX_OBJ, ERROR, MAX_ORDER_AGE
 from helpers.explorer_calls import get_box_from_id_explorer
 from helpers.job_helpers import job_processor
 from helpers.node_calls import box_id_to_binary, sign_tx, tree_to_address, current_height
@@ -128,4 +128,4 @@ def process_repay_partial_proxy_box(pool, box, empty):
 
 
 def t_partial_repay_proxy_job(pool):
-    job_processor(pool, pool["proxy_partial_repay"], NULL_TX_OBJ, process_repay_partial_proxy_box, "PARTIAL REPAYMENT", current_height()-40)
+    job_processor(pool, pool["proxy_partial_repay"], NULL_TX_OBJ, process_repay_partial_proxy_box, "PARTIAL REPAYMENT", current_height() - MAX_ORDER_AGE)
