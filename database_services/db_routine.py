@@ -14,6 +14,16 @@ import os
 
 logger = set_logger('db_routine')
 
+RETRY_WAIT = 60  # Seconds to wait after a failed loop
+
+
+def wait_before_retry():
+    """Give a node, explorer or database that is down some time to come back. Ends early on shutdown."""
+    for _ in range(RETRY_WAIT):
+        if is_shutdown_requested():
+            return
+        time.sleep(1)
+
 
 def startup_consistency_check(db: DatabaseManager) -> bool:
     """
@@ -298,7 +308,13 @@ def db_routine(full_sync=False, parallel_sync=False, run_verification=True):
                            loop_counter, sync_currency, sync_debts, sync_positions, sync_dex_pools, sync_headline, run_deep_verify)
 
                 # Get current block height
-                current_block = current_height()
+                try:
+                    current_block = current_height()
+                except Exception as e:
+                    print(f"\nLoop #{loop_counter} failed: could not get the block height from the node")
+                    logger.error("Loop #%d FAILED: could not get the block height from the node: %s", loop_counter, e)
+                    wait_before_retry()
+                    continue
                 logger.debug("Loop #%d block height: %d", loop_counter, current_block)
 
                 loop_start = time.time()
@@ -339,6 +355,7 @@ def db_routine(full_sync=False, parallel_sync=False, run_verification=True):
                 else:
                     print(f"\nLoop #{loop_counter} failed")
                     logger.error("Loop #%d FAILED after %.1f seconds", loop_counter, loop_elapsed)
+                    wait_before_retry()
 
                 # Check for shutdown after the loop completes
                 if is_shutdown_requested():
