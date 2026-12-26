@@ -60,9 +60,8 @@ def sync_user_lend_positions_v1(
         transaction_data = fetch_transaction_data(transaction_id)
 
         if not transaction_data:
-            print(f"Failed to fetch transaction data for {transaction_id}")
-            logger.warning("Failed to fetch transaction data for %s", transaction_id)
-            continue
+            # Leaving a transaction out would make every later position of its users wrong
+            raise RuntimeError(f"Could not fetch transaction {transaction_id}")
 
         block_height = transaction_data.get("inclusionHeight", 0)
         timestamp = transaction_data.get("timestamp", 0)
@@ -129,6 +128,8 @@ def sync_user_lend_positions_v1(
     else:
         # Incremental sync: load existing positions from DB
         initial_positions = db.get_latest_positions_batch(address_pool_pairs)
+        if len(initial_positions) < len(address_pool_pairs):
+            raise RuntimeError(f"Could not load the stored lend positions for pool {pool_nft}")
 
     # Step 5: Process all transactions chronologically and build final dataset
     current_positions = defaultdict(float)  # {address: current_position_tokens}
@@ -277,7 +278,8 @@ def sync_user_lend_positions_v1(
                     r_pool_nft, address, r_bh, r_ts, r_pos_tokens, r_pos_value, r_sb
                 )
 
-        successful_inserts = db.batch_upsert_user_lend_positions_historical(final_consolidated_data, sync_block)
+        if not db.batch_upsert_user_lend_positions_historical(final_consolidated_data, sync_block):
+            raise RuntimeError(f"Could not store lend positions for pool {pool_nft}")
 
 
 def sync_user_lend_positions_v2(

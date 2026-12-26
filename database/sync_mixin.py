@@ -134,7 +134,8 @@ class SyncMixin:
         where to start incremental sync from. Treats NULL sync_block values as 0.
 
         Returns:
-            The lowest sync_block value found (with NULL treated as 0), or None if no data exists
+            The lowest sync_block value found (with NULL treated as 0), or None if no data exists.
+            Raises if the database cannot be read.
         """
         try:
             with self.get_connection() as conn:
@@ -154,15 +155,10 @@ class SyncMixin:
                     min_sync_blocks = []
 
                     for query in sync_block_queries:
-                        try:
-                            cur.execute(query)
-                            result = cur.fetchone()
-                            if result and result[0] is not None:
-                                min_sync_blocks.append(int(result[0]))
-                        except Exception as e:
-                            print(f"Error querying sync_block from table: {e}")
-                            logger.error("Error querying sync_block from table: %s", e, exc_info=True)
-                            continue
+                        cur.execute(query)
+                        result = cur.fetchone()
+                        if result and result[0] is not None:
+                            min_sync_blocks.append(int(result[0]))
 
                     if not min_sync_blocks:
                         print("No sync_block values found in any table")
@@ -177,7 +173,7 @@ class SyncMixin:
         except Exception as e:
             print(f"Error getting lowest sync_block: {e}")
             logger.error("Error getting lowest sync_block: %s", e, exc_info=True)
-            return None
+            raise
 
     def get_highest_sync_block(self) -> Optional[int]:
         """
@@ -417,18 +413,18 @@ class SyncMixin:
         if checkpoint_type not in allowed_types:
             raise ValueError(f"Invalid checkpoint_type: {checkpoint_type}. Must be one of {allowed_types}")
 
+        # Not ON CONFLICT: the unique constraint treats every NULL pool_nft as different, so each update of a
+        # global checkpoint would add a row.
         query = """
+            DELETE FROM sync_checkpoints
+            WHERE checkpoint_type = %s AND pool_nft IS NOT DISTINCT FROM %s;
             INSERT INTO sync_checkpoints (checkpoint_type, pool_nft, block_height, notes, created_by)
             VALUES (%s, %s, %s, %s, %s)
-            ON CONFLICT (checkpoint_type, pool_nft) DO UPDATE
-            SET block_height = EXCLUDED.block_height,
-                notes = EXCLUDED.notes,
-                created_by = EXCLUDED.created_by,
-                created_at = NOW()
         """
 
         try:
-            self.execute_upsert(query, (checkpoint_type, pool_nft, block_height, notes, created_by))
+            self.execute_upsert(query, (checkpoint_type, pool_nft,
+                                        checkpoint_type, pool_nft, block_height, notes, created_by))
             print(f"Set checkpoint: type={checkpoint_type}, pool={pool_nft or 'global'}, height={block_height}")
             logger.info("Set checkpoint: type=%s, pool=%s, height=%s", checkpoint_type, pool_nft or 'global', block_height)
             return True
@@ -446,7 +442,8 @@ class SyncMixin:
             pool_nft: Pool NFT identifier, or None for global checkpoint
 
         Returns:
-            Block height if checkpoint exists, None otherwise
+            Block height if checkpoint exists, None otherwise. Raises if the database cannot be read, because
+            None means that nothing has been synced yet.
         """
         allowed_types = ['safe_point', 'ingested', 'verified']
         if checkpoint_type not in allowed_types:
@@ -456,6 +453,8 @@ class SyncMixin:
             query = """
                 SELECT block_height FROM sync_checkpoints
                 WHERE checkpoint_type = %s AND pool_nft IS NULL
+                ORDER BY created_at DESC
+                LIMIT 1
             """
             params = (checkpoint_type,)
         else:
@@ -465,15 +464,8 @@ class SyncMixin:
             """
             params = (checkpoint_type, pool_nft)
 
-        try:
-            result = self.execute_query(query, params)
-            if result:
-                return result[0]['block_height']
-            return None
-        except Exception as e:
-            print(f"Error getting checkpoint: {e}")
-            logger.error("Error getting checkpoint: %s", e, exc_info=True)
-            return None
+        result = self.execute_query(query, params)
+        return result[0]['block_height'] if result else None
 
     def get_safe_point(self, pool_nft: Optional[str] = None) -> int:
         """

@@ -10,6 +10,8 @@ from database_services.user_history_services import sync_user_lend_positions, sy
     add_granular_user_lend_positions, sync_user_portfolio_snapshots
 from database_services.debt_services import sync_all_user_pool_debts
 from database_services.position_verification_services import sync_all_user_current_positions
+from client_consts import explorer_url
+from helpers.generic_calls import get_request
 from helpers.platform_functions import get_all_boxes_by_token_id
 from database_services.currency_services import sync_currency_rates as _sync_currency_rates, \
     sync_currency_rates_batched
@@ -28,6 +30,11 @@ logger = set_logger('sync_services', log_file='sync_services.log')
 def get_pool_lock_id(pool_nft: str) -> int:
     """Generate a consistent lock ID from pool NFT string."""
     return hash(pool_nft) & 0x7FFFFFFF  # Positive 32-bit integer
+
+
+def explorer_height() -> int:
+    """Height of the newest block the explorer has. It can be a little behind the node."""
+    return get_request(f"{explorer_url}/blocks?limit=1").json()["items"][0]["height"]
 
 
 def sync_with_checkpoints(db: DatabaseManager, items: list, sync_func, batch_size: int = 100,
@@ -113,6 +120,7 @@ def sync_all_optimized(db: DatabaseManager, min_height=0, sync_block: Optional[i
     :param sync_headline_stats: Whether to sync headline stats (default: True)
     :param run_verification: Whether to run verification after sync (default: False, handled by caller)
     :param sync_positions: Whether to sync on-chain positions (default: True)
+    :return: True if the history of every pool was read and stored
     """
     print(f"Starting optimized full sync from height {min_height}")
     logger.info("Starting optimized sync from height %d (currency=%s, debts=%s, dex=%s, headline=%s)",
@@ -156,6 +164,7 @@ def sync_all_optimized(db: DatabaseManager, min_height=0, sync_block: Optional[i
     logger.info("Step 3: Syncing historical data for %d pools", len(pools))
     t3 = _time.time()
     pools_completed = 0
+    any_failed = False
     for i, pool in enumerate(pools, 1):
         # Check for shutdown before each pool
         if is_shutdown_requested():
@@ -182,7 +191,9 @@ def sync_all_optimized(db: DatabaseManager, min_height=0, sync_block: Optional[i
             try:
                 logger.info("Pool %d/%d (%s): syncing transactions", i, len(pools), pool_nft_short)
                 t_sub = _time.time()
-                sync_transactions_batched(db, pool, pool_boxes, sync_block=sync_block, min_height=min_height, batch_size=500)
+                _, interrupted = sync_transactions_batched(db, pool, pool_boxes, sync_block=sync_block,
+                                                           min_height=min_height, batch_size=500)
+                pool_failed = pool_failed or interrupted
                 logger.info("Pool %d/%d (%s): transactions done in %.2fs", i, len(pools), pool_nft_short, _time.time() - t_sub)
             except Exception as e:
                 logger.error("Pool %s: transactions FAILED: %s", pool_nft_short, e, exc_info=True)
@@ -213,9 +224,12 @@ def sync_all_optimized(db: DatabaseManager, min_height=0, sync_block: Optional[i
             pool_failed = True
 
         try:
+            if pool_failed:
+                raise RuntimeError("not run, an earlier step failed")
             logger.info("Pool %d/%d (%s): syncing user deposits historical", i, len(pools), pool_nft_short)
             t_sub = _time.time()
-            sync_user_deposits_historical(db, pool, sync_block=sync_block, full_scan=full_scan)
+            if not sync_user_deposits_historical(db, pool, sync_block=sync_block, full_scan=full_scan):
+                pool_failed = True
             logger.info("Pool %d/%d (%s): user deposits historical done in %.2fs", i, len(pools), pool_nft_short, _time.time() - t_sub)
             print("Positions ✓", end=" ", flush=True)
         except Exception as e:
@@ -224,6 +238,8 @@ def sync_all_optimized(db: DatabaseManager, min_height=0, sync_block: Optional[i
             pool_failed = True
 
         try:
+            if pool_failed:
+                raise RuntimeError("not run, an earlier step failed")
             logger.info("Pool %d/%d (%s): syncing granular lend positions", i, len(pools), pool_nft_short)
             t_sub = _time.time()
             add_granular_user_lend_positions(db, pool, 1000, sync_block=sync_block, full_scan=full_scan)
@@ -236,7 +252,8 @@ def sync_all_optimized(db: DatabaseManager, min_height=0, sync_block: Optional[i
         try:
             logger.info("Pool %d/%d (%s): syncing portfolio snapshots", i, len(pools), pool_nft_short)
             t_sub = _time.time()
-            sync_user_portfolio_snapshots(db, pool, sync_block=sync_block)
+            if not sync_user_portfolio_snapshots(db, pool, sync_block=sync_block):
+                pool_failed = True
             logger.info("Pool %d/%d (%s): portfolio snapshots done in %.2fs", i, len(pools), pool_nft_short, _time.time() - t_sub)
         except Exception as e:
             logger.error("Pool %s: portfolio snapshots FAILED: %s", pool_nft_short, e, exc_info=True)
@@ -244,6 +261,7 @@ def sync_all_optimized(db: DatabaseManager, min_height=0, sync_block: Optional[i
             pool_failed = True
 
         if pool_failed:
+            any_failed = True
             print("PARTIAL ✗")
             logger.warning("Pool %d/%d (%s) completed with errors in %.2fs", i, len(pools), pool_nft_short, _time.time() - pool_start)
         else:
@@ -255,12 +273,13 @@ def sync_all_optimized(db: DatabaseManager, min_height=0, sync_block: Optional[i
         _time.sleep(1.3)
 
     logger.info("Step 3 completed: %d/%d pools in %.2fs", pools_completed, len(pools), _time.time() - t3)
+    history_complete = pools_completed == len(pools) and not any_failed
 
     # Check for shutdown before Step 4
     if is_shutdown_requested():
         print("\n=== Shutdown requested, skipping remaining steps ===")
         logger.warning("Shutdown requested - skipping remaining steps")
-        return
+        return history_complete
 
     # Step 4: Sync user pool debts (optional)
     if sync_debts:
@@ -277,7 +296,7 @@ def sync_all_optimized(db: DatabaseManager, min_height=0, sync_block: Optional[i
     if is_shutdown_requested():
         print("\n=== Shutdown requested, skipping remaining steps ===")
         logger.warning("Shutdown requested - skipping remaining steps after Step 4")
-        return
+        return history_complete
 
     # Step 5: Sync on-chain positions (optional)
     if sync_positions:
@@ -293,6 +312,7 @@ def sync_all_optimized(db: DatabaseManager, min_height=0, sync_block: Optional[i
     total_elapsed = _time.time() - sync_start
     print("\n=== Full sync complete ===")
     logger.info("Optimized sync complete in %.2fs", total_elapsed)
+    return history_complete
 
 
 def _process_single_pool(pool_info):
@@ -327,7 +347,9 @@ def _process_single_pool(pool_info):
             try:
                 logger.info("[Thread %d/%d] Pool %s: syncing transactions", pool_index, total_pools, pool_nft_short)
                 t_sub = _time.time()
-                sync_transactions_batched(db, pool, pool_boxes, sync_block=sync_block, min_height=min_height, batch_size=500)
+                _, interrupted = sync_transactions_batched(db, pool, pool_boxes, sync_block=sync_block,
+                                                           min_height=min_height, batch_size=500)
+                pool_failed = pool_failed or interrupted
                 logger.info("[Thread %d/%d] Pool %s: transactions done in %.2fs", pool_index, total_pools, pool_nft_short, _time.time() - t_sub)
             except Exception as e:
                 logger.error("[Thread %d/%d] Pool %s: transactions FAILED: %s", pool_index, total_pools, pool_nft_short, e, exc_info=True)
@@ -364,9 +386,12 @@ def _process_single_pool(pool_info):
                         pool_failed = True
 
                     try:
+                        if pool_failed:
+                            raise RuntimeError("not run, an earlier step failed")
                         logger.info("[Thread %d/%d] Pool %s: syncing user deposits historical", pool_index, total_pools, pool_nft_short)
                         t_sub = _time.time()
-                        sync_user_deposits_historical(db, pool, sync_block=sync_block, full_scan=full_scan)
+                        if not sync_user_deposits_historical(db, pool, sync_block=sync_block, full_scan=full_scan):
+                            pool_failed = True
                         logger.info("[Thread %d/%d] Pool %s: user deposits historical done in %.2fs", pool_index, total_pools, pool_nft_short, _time.time() - t_sub)
                         print("Positions ✓", end=" ", flush=True)
                     except Exception as e:
@@ -375,6 +400,8 @@ def _process_single_pool(pool_info):
                         pool_failed = True
 
                     try:
+                        if pool_failed:
+                            raise RuntimeError("not run, an earlier step failed")
                         logger.info("[Thread %d/%d] Pool %s: syncing granular lend positions", pool_index, total_pools, pool_nft_short)
                         t_sub = _time.time()
                         add_granular_user_lend_positions(db, pool, 1000, sync_block=sync_block, full_scan=full_scan)
@@ -387,7 +414,8 @@ def _process_single_pool(pool_info):
                     try:
                         logger.info("[Thread %d/%d] Pool %s: syncing portfolio snapshots", pool_index, total_pools, pool_nft_short)
                         t_sub = _time.time()
-                        sync_user_portfolio_snapshots(db, pool, sync_block=sync_block)
+                        if not sync_user_portfolio_snapshots(db, pool, sync_block=sync_block):
+                            pool_failed = True
                         logger.info("[Thread %d/%d] Pool %s: portfolio snapshots done in %.2fs", pool_index, total_pools, pool_nft_short, _time.time() - t_sub)
                     except Exception as e:
                         logger.error("[Thread %d/%d] Pool %s: portfolio snapshots FAILED: %s", pool_index, total_pools, pool_nft_short, e, exc_info=True)
@@ -498,7 +526,8 @@ def sync_all_parallel(db: DatabaseManager, min_height=0, sync_block: Optional[in
 
         try:
             # Process completed tasks as they finish
-            for future in as_completed(future_to_pool, timeout=600):
+            # Reading the whole history takes much longer than one update, so it has no time limit
+            for future in as_completed(future_to_pool, timeout=None if full_scan else 600):
                 # Check shutdown between completions
                 if is_shutdown_requested():
                     print("\nShutdown requested, cancelling remaining pool syncs...")
@@ -569,7 +598,7 @@ def sync_all_parallel(db: DatabaseManager, min_height=0, sync_block: Optional[in
     if is_shutdown_requested():
         print("\n=== Shutdown requested, skipping remaining steps ===")
         logger.warning("Shutdown requested - skipping remaining steps after Step 3")
-        return len(failed_pools) == 0 and len(cancelled_pools) == 0
+        return len(successful_pools) == len(pools)
 
     # Step 4: Sync user pool debts (optional)
     if sync_debts:
@@ -586,7 +615,7 @@ def sync_all_parallel(db: DatabaseManager, min_height=0, sync_block: Optional[in
     if is_shutdown_requested():
         print("\n=== Shutdown requested, skipping remaining steps ===")
         logger.warning("Shutdown requested - skipping remaining steps after Step 4")
-        return len(failed_pools) == 0 and len(cancelled_pools) == 0
+        return len(successful_pools) == len(pools)
 
     # Step 5: Sync on-chain positions (optional)
     if sync_positions:
@@ -603,8 +632,8 @@ def sync_all_parallel(db: DatabaseManager, min_height=0, sync_block: Optional[in
     print("\n=== Full PARALLEL sync complete ===")
     logger.info("PARALLEL sync complete in %.2fs", total_elapsed)
 
-    # Return True only if all pools succeeded and none were cancelled
-    return len(failed_pools) == 0 and len(cancelled_pools) == 0
+    # Count the pools that worked: after a shutdown request the results of the others are not collected
+    return len(successful_pools) == len(pools)
 
 
 def sync_all(db: DatabaseManager, min_height=0, optimized=True, sync_block: Optional[int] = None):
@@ -633,8 +662,9 @@ def sync_from_last_update(db: DatabaseManager, current_block_height: Optional[in
                          parallel_sync: bool = False, run_verification: bool = True,
                          sync_positions: bool = True) -> bool:
     """
-    Perform incremental sync starting from the lowest sync_block in the database.
-    This allows for efficient incremental updates without re-processing all historical data.
+    Perform incremental sync starting from the block where the last finished sync ended.
+    A sync that fails or is stopped part way does not move that block, so the next one reads the same blocks
+    again. An empty database is filled from height 0.
 
     Args:
         db: Database manager instance
@@ -656,13 +686,17 @@ def sync_from_last_update(db: DatabaseManager, current_block_height: Optional[in
                     sync_currency_rates, sync_debts, sync_dex_pools, sync_headline_stats, parallel_sync, run_verification)
         overall_start = _time.time()
 
-        # Step 1: Get the lowest sync_block across all tables
-        min_height = db.get_lowest_sync_block()
+        # Step 1: Find where the last finished sync ended. The sync_block columns only say so in a database
+        # from before this checkpoint existed: a sync that failed part way has already written some of them.
+        min_height = db.get_checkpoint('ingested')
+        if min_height is None:
+            min_height = db.get_lowest_sync_block()
 
         if min_height is None:
             print("No previous sync_block found, performing full sync from height 0")
             logger.info("No previous sync_block found - full sync from height 0")
             min_height = 0
+            db.set_checkpoint('ingested', None, 0, notes='First sync started')
         else:
             print(f"Starting incremental sync from block height: {min_height}")
             logger.info("Incremental sync from block height: %d", min_height)
@@ -672,6 +706,10 @@ def sync_from_last_update(db: DatabaseManager, current_block_height: Optional[in
             print("Warning: No current_block_height provided, using min_height + 1 as sync_block")
             logger.warning("No current_block_height provided, using min_height + 1")
             current_block_height = min_height + 1
+
+        # Boxes come from the explorer, so blocks it has not seen yet do not count as synced.
+        # Never go back, or lend positions that are already stored would be added again.
+        current_block_height = max(min(current_block_height, explorer_height()), min_height)
 
         print(f"Using sync_block: {current_block_height}")
         logger.info("Sync block range: %d -> %d (delta: %d blocks)", min_height, current_block_height, current_block_height - min_height)
@@ -685,15 +723,15 @@ def sync_from_last_update(db: DatabaseManager, current_block_height: Optional[in
         success = True
         try:
             if parallel_sync:
-                sync_all_parallel(db, min_height=min_height, sync_block=current_block_height,
-                                sync_currency_rates=sync_currency_rates, sync_debts=sync_debts,
-                                sync_dex_pools=sync_dex_pools, sync_headline_stats=sync_headline_stats,
-                                sync_positions=sync_positions)
+                success = sync_all_parallel(db, min_height=min_height, sync_block=current_block_height,
+                                            sync_currency_rates=sync_currency_rates, sync_debts=sync_debts,
+                                            sync_dex_pools=sync_dex_pools, sync_headline_stats=sync_headline_stats,
+                                            sync_positions=sync_positions)
             else:
-                sync_all_optimized(db, min_height=min_height, sync_block=current_block_height,
-                                 sync_currency_rates=sync_currency_rates, sync_debts=sync_debts,
-                                 sync_dex_pools=sync_dex_pools, sync_headline_stats=sync_headline_stats,
-                                 sync_positions=sync_positions)
+                success = sync_all_optimized(db, min_height=min_height, sync_block=current_block_height,
+                                             sync_currency_rates=sync_currency_rates, sync_debts=sync_debts,
+                                             sync_dex_pools=sync_dex_pools, sync_headline_stats=sync_headline_stats,
+                                             sync_positions=sync_positions)
         except Exception as e:
             print(f"Error during sync: {e}")
             logger.error("Error during sync: %s", e, exc_info=True)
@@ -706,6 +744,7 @@ def sync_from_last_update(db: DatabaseManager, current_block_height: Optional[in
             update_results = db.update_all_sync_blocks(current_block_height)
             print(f"Sync block update results: {update_results}")
             logger.debug("Sync block update results: %s", update_results)
+            db.set_checkpoint('ingested', None, current_block_height, notes='Sync finished')
 
         # Step 6: Get updated sync summary
         if success:
@@ -777,7 +816,7 @@ def resync_from_block(db: DatabaseManager, from_block: int, current_block_height
 
         success = True
         try:
-            sync_all_optimized(db, min_height=from_block, sync_block=current_block_height)
+            success = sync_all_optimized(db, min_height=from_block, sync_block=current_block_height)
         except Exception as e:
             print(f"Error during resync: {e}")
             logger.error("Error during resync from block %d: %s", from_block, e, exc_info=True)

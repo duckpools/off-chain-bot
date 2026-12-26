@@ -651,8 +651,7 @@ def determine_repayment_type_v1(repayment_box_tx_id: str, outer_tx: dict, pool: 
     """V1 implementation of determine_repayment_type - original logic."""
     repayment_tx = fetch_transaction_data(repayment_box_tx_id)
     if not repayment_tx or "inputs" not in repayment_tx:
-        print(f"Failed to fetch repayment transaction data for {repayment_box_tx_id}")
-        return None, None, 0.0, None, None, None
+        raise RuntimeError(f"Could not fetch transaction {repayment_box_tx_id}")
 
     # Extract block_height and timestamp from repayment transaction
     block_height = repayment_tx.get("inclusionHeight")
@@ -693,8 +692,7 @@ def determine_repayment_type_v2(repayment_box_tx_id: str, outer_tx: dict, pool: 
     """V2 implementation of determine_repayment_type - uses proxy addresses and collateral check."""
     repayment_tx = fetch_transaction_data(repayment_box_tx_id)
     if not repayment_tx or "inputs" not in repayment_tx:
-        print(f"Failed to fetch repayment transaction data for {repayment_box_tx_id}")
-        return None, None, 0.0, None, None, None
+        raise RuntimeError(f"Could not fetch transaction {repayment_box_tx_id}")
 
     # Extract block_height and timestamp from repayment transaction
     block_height = repayment_tx.get("inclusionHeight")
@@ -805,8 +803,7 @@ def _process_single_transaction_v1(pool_box: dict, pool: dict, sync_block: int, 
     tx = fetch_transaction_data(tx_id)
 
     if not tx or "inputs" not in tx:
-        print(f"Failed to fetch transaction data for {tx_id}")
-        return None
+        raise RuntimeError(f"Could not fetch transaction {tx_id}")
 
     # Extract block_height and timestamp from main transaction
     main_block_height = tx.get("inclusionHeight")
@@ -902,8 +899,7 @@ def _process_single_transaction_v2(pool_box: dict, pool: dict, sync_block: int, 
     tx = fetch_transaction_data(tx_id)
 
     if not tx or "inputs" not in tx:
-        print(f"Failed to fetch transaction data for {tx_id}")
-        return None
+        raise RuntimeError(f"Could not fetch transaction {tx_id}")
 
     # Extract block_height and timestamp from main transaction
     main_block_height = tx.get("inclusionHeight")
@@ -1109,12 +1105,14 @@ def sync_transactions_batched_v1(db: DatabaseManager, pool, pool_boxes, sync_blo
 
         # Process batch when it reaches batch_size
         if len(transactions_batch) >= batch_size:
-            success_count = db.batch_upsert_transactions(transactions_batch)
+            if not db.batch_upsert_transactions(transactions_batch):
+                raise RuntimeError(f"Could not store transactions for pool {pool['POOL_NFT']}")
             transactions_batch = []
 
     # Process any remaining transactions in the final batch
     if transactions_batch:
-        success_count = db.batch_upsert_transactions(transactions_batch)
+        if not db.batch_upsert_transactions(transactions_batch):
+            raise RuntimeError(f"Could not store transactions for pool {pool['POOL_NFT']}")
 
     if processed_count > 0:
         status = "interrupted" if interrupted else "processed"
@@ -1153,12 +1151,14 @@ def sync_transactions_batched_v2(db: DatabaseManager, pool, pool_boxes, sync_blo
 
         # Process batch when it reaches batch_size
         if len(transactions_batch) >= batch_size:
-            success_count = db.batch_upsert_transactions(transactions_batch)
+            if not db.batch_upsert_transactions(transactions_batch):
+                raise RuntimeError(f"Could not store transactions for pool {pool['POOL_NFT']}")
             transactions_batch = []
 
     # Process any remaining transactions in the final batch
     if transactions_batch:
-        success_count = db.batch_upsert_transactions(transactions_batch)
+        if not db.batch_upsert_transactions(transactions_batch):
+            raise RuntimeError(f"Could not store transactions for pool {pool['POOL_NFT']}")
 
     if processed_count > 0:
         status = "interrupted" if interrupted else "processed"
