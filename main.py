@@ -2,16 +2,11 @@ from time import sleep
 
 from token_pools.t_borrow_proxy_susd import t_borrow_proxy_job
 from consts import pools
-from client_consts import node_address
 from erg_pool.e_borrow_proxy import e_borrow_proxy_job
-from erg_pool.e_interest_rate import e_update_interest_rate
 from erg_pool.e_lend_proxy import e_lend_proxy_job
-from erg_pool.e_liquidation import e_liquidation_job
 from erg_pool.e_partial_repay_proxy import e_partial_repay_proxy_job
-from helpers.node_calls import unlock_wallet, current_height, generate_dummy_script
-from token_pools.t_interest_rate_susd import t_update_interest_rate
+from helpers.node_calls import unlock_wallet, current_height
 from token_pools.t_lend_proxy_sUsd import t_lend_proxy_job
-from token_pools.t_liquidation_susd import t_liquidation_job
 from logger import set_logger
 from token_pools.t_partial_repay_proxy_susd import t_partial_repay_proxy_job
 from erg_pool.e_repay_proxy import e_repay_proxy_job
@@ -28,9 +23,6 @@ if __name__ == "__main__":
     SLEEP_TIME = 5
     curr_height = -1
     unlock_wallet()
-    dummy_script = generate_dummy_script(node_address)
-    if dummy_script is None:
-        raise SystemExit("The node gave no address for the dummy script. Check the node and start the bot again.")
 
     while not sleep(SLEEP_TIME):
         try:
@@ -48,8 +40,6 @@ if __name__ == "__main__":
                             curr_tx_obj = e_repay_to_pool_job(pool, curr_tx_obj)
                             e_repay_proxy_job(pool)
                             e_partial_repay_proxy_job(pool)
-                            e_liquidation_job(pool, dummy_script, curr_height)
-                            e_update_interest_rate(pool, curr_height, curr_tx_obj, dummy_script)
                         else:
                             curr_tx_obj = t_lend_proxy_job(pool)
                             curr_tx_obj = t_withdraw_proxy_job(pool, curr_tx_obj)
@@ -57,8 +47,6 @@ if __name__ == "__main__":
                             curr_tx_obj = t_repay_to_pool_job(pool, curr_tx_obj)
                             t_repay_proxy_job(pool)
                             t_partial_repay_proxy_job(pool)
-                            t_liquidation_job(pool, dummy_script, curr_height)
-                            t_update_interest_rate(pool, curr_height, curr_tx_obj, dummy_script)
                     except Exception:
                         logger.exception("Exception")
         except KeyboardInterrupt:

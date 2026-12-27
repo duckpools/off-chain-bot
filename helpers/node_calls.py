@@ -5,6 +5,7 @@ import requests
 from consts import ERROR, DOUBLE_SPENDING_ATTEMPT, HTTP_OK, HTTP_NOT_FOUND, HTTP_TIMEOUT
 from client_consts import node_url, headers, node_pass
 from helpers.generic_calls import logger, get_request
+from helpers.tx_check import check_inputs
 
 
 def unlock_wallet():
@@ -33,7 +34,7 @@ def box_id_to_binary(box_id):
     return json.loads(response.text)["bytes"]
 
 
-def sign_tx(tx):
+def sign_tx(tx, from_wallet=False):
     """
     Signs a transaction by sending it to the node, then logs and returns the response.
 
@@ -47,9 +48,14 @@ def sign_tx(tx):
     resend nor refund. That case raises an exception: the job skips the order and leaves it for a later block.
 
     :param tx: The transaction to be signed and sent.
+    :param from_wallet: True only for transactions that are meant to spend from the node's own wallet. All others are
+        sent only if they spend nothing but boxes of the pools and their users.
     :return: The parsed JSON response if successful, or an error code if not.
+    :raises ForeignInput: If the transaction spends another box.
     :raises Exception: On a timeout, connection error, server error or unreadable answer.
     """
+    if not from_wallet:
+        check_inputs(tx["inputsRaw"])
     res = requests.post(node_url + "/wallet/transaction/send", json=tx, headers=headers, timeout=HTTP_TIMEOUT)
 
     logger.debug("Request Response: %s", res.text)

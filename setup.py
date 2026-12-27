@@ -39,7 +39,7 @@ def split_utxos():
                 []
         }
     logger.debug("Signing Transaction: %s", json.dumps(transaction_to_sign))
-    tx_id = sign_tx(transaction_to_sign)
+    tx_id = sign_tx(transaction_to_sign, from_wallet=True)
     if tx_id != -1:
         logger.info("Successfully submitted transaction with ID: %s", tx_id)
     else:
@@ -82,7 +82,7 @@ def create_mint_tx(input_boxes, index):
         }
 
     logger.debug("Signing Transaction: %s", json.dumps(transaction_to_sign))
-    tx_id = sign_tx(transaction_to_sign)
+    tx_id = sign_tx(transaction_to_sign, from_wallet=True)
     if tx_id != -1:
         logger.info("Successfully submitted transaction with ID: %s", tx_id)
     else:
@@ -129,7 +129,7 @@ def create_dummy_boxes(input_boxes, dummy_script):
             }
         })
     logger.debug("Signing Transaction: %s", json.dumps(transaction_to_sign))
-    tx_id = sign_tx(transaction_to_sign)
+    tx_id = sign_tx(transaction_to_sign, from_wallet=True)
     if tx_id != -1:
         logger.info("Successfully submitted transaction with ID: %s", tx_id)
     else:
@@ -158,7 +158,7 @@ def add_liquidation_boxes(dummy_script):
             }
         })
     logger.debug("Signing Transaction: %s", json.dumps(transaction_to_sign))
-    tx_id = sign_tx(transaction_to_sign)
+    tx_id = sign_tx(transaction_to_sign, from_wallet=True)
     if tx_id != -1:
         logger.info("Successfully submitted transaction with ID: %s", tx_id)
     else:
