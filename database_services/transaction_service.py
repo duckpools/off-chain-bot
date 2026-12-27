@@ -844,10 +844,8 @@ def _process_single_transaction_v1(pool_box: dict, pool: dict, sync_block: int, 
             # For repayments, use inner transaction data
             transaction_type, address, amount, interest_paid, final_tx_id, block_height, timestamp = determine_repayment_transaction(
                 input_box, tx, pool)
+            # The repayment itself can be in a block that was synced before, so its height is not checked here
             if transaction_type:
-                # Check if inner transaction is above min_height
-                if block_height and block_height <= min_height:
-                    transaction_type = None
                 break
 
     if not transaction_type:
@@ -941,10 +939,8 @@ def _process_single_transaction_v2(pool_box: dict, pool: dict, sync_block: int, 
             # For repayments, use inner transaction data
             transaction_type, address, amount, interest_paid, final_tx_id, block_height, timestamp = determine_repayment_transaction(
                 input_box, tx, pool)
+            # The repayment itself can be in a block that was synced before, so its height is not checked here
             if transaction_type:
-                # Check if inner transaction is above min_height
-                if block_height and block_height <= min_height:
-                    transaction_type = None
                 break
 
     if not transaction_type:
