@@ -8,7 +8,11 @@ RSN_ID = "8b08cdd5449a9592a9e79711d7d79249d7a03c535d17efaee83e216e80a44c4b"
 rsADA_ID = "e023c5f382b6e96fbd878f6811aac73345489032157ad5affb84aefd4956c297"
 
 MAX_RETRIES = 5
-REQUEST_DELAY = 50
+# Seconds before the first retry of a GET request. Each further retry waits twice as long.
+REQUEST_DELAY = 2
+# (connect, read) timeout in seconds for every node and explorer request. The read part is generous because the node
+# signs the transaction while it handles /wallet/transaction/send.
+HTTP_TIMEOUT = (10, 60)
 
 MAX_LP_TOKENS = 9000000001000000
 MAX_BORROW_TOKENS = 9000000000000000
