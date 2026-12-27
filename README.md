@@ -99,7 +99,7 @@ Open your terminal and navigate to the folder where `setup.py` is located.
 python3 setup.py
 ```
 
-**Note**: Running this setup file will spend 0.074 ERG to create boxes that are spendable only by your node. These boxes are necessary for executing liquidation transactions. If you choose to stop running the off-chain bot in the future, you can collect these boxes.
+**Note**: Running this setup file will spend 0.074 ERG to create boxes that are spendable only by your node. These boxes were needed for the interest and liquidation jobs, which the bot no longer runs, so you can skip this step. If you choose to stop running the off-chain bot in the future, you can collect these boxes.
 
 ### Step 3: Run `main.py`
 

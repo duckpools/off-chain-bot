@@ -67,7 +67,7 @@ def collect(binaries):
                 []
         }
     logger.debug("Signing Transaction: %s", json.dumps(transaction_to_sign))
-    tx_id = sign_tx(transaction_to_sign)
+    tx_id = sign_tx(transaction_to_sign, from_wallet=True)
     if tx_id != -1:
         logger.info("Successfully submitted transaction with ID: %s", tx_id)
     else:
