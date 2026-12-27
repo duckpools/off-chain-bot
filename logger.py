@@ -19,17 +19,19 @@ class SafeRotatingFileHandler(RotatingFileHandler):
                 logging.error(f"Unexpected error: {e}")
                 break
 
+# All modules share these handlers. If each module had its own file handler, a
+# rotation by one would leave the others writing to a renamed or deleted file.
+file_handler = SafeRotatingFileHandler('main.log', maxBytes=1024*1024*500, backupCount=3, delay=True)
+file_handler.setFormatter(logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s'))
+
+stream_handler = logging.StreamHandler()
+stream_handler.setLevel(logging.INFO)
+stream_handler.setFormatter(logging.Formatter('%(levelname)s - %(message)s'))
+
+
 def set_logger(name):
     logger = logging.getLogger(name)
     logger.setLevel(logging.DEBUG)
-
-    formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
-    file_handler = SafeRotatingFileHandler('main.log', maxBytes=1024*1024*500, backupCount=3, delay=True)
-    file_handler.setFormatter(formatter)
-
-    stream_handler = logging.StreamHandler()
-    stream_handler.setLevel(logging.INFO)
-    stream_handler.setFormatter(logging.Formatter('%(levelname)s - %(message)s'))
 
     logger.addHandler(file_handler)
     logger.addHandler(stream_handler)
